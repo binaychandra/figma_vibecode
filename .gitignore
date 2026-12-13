@@ -3,6 +3,19 @@ __pycache__/
 *.py[codz]
 *$py.class
 
+.env
+.env.*
+!.env.example
+
+# Node.js / Next.js
+node_modules/
+frontend/node_modules/
+.venv/
+backend/.venv/
+backend/.env/
+backend/venv/
+venv/
+backend/app/notebook/
 # C extensions
 *.so
 

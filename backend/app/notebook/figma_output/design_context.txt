@@ -1,0 +1,11 @@
+Document (DOCUMENT)
+  Page 1 (CANVAS)
+    ├─ Frame: "Desktop - 1" (1440x1024) #FFFFFF
+      ├─ Rectangle "Rectangle 1" (1355x181) #D9D9D9
+      ├─ Text "Hello World App is here " Inter 55.19999694824219px #000000
+      ├─ Instance "Button" (312x81) #2C2C2C
+      ├─ Rectangle "Rectangle 2" (785x81) #D9D9D9
+      ├─ Text "The Result will be displayed here" Inter 55.19999694824219px #3A668A
+      ├─ Rectangle "image 1" (313x322)
+      ├─ Rectangle "Rectangle 3" (799x312) #D9D9D9
+      ├─ Text "Photography is the art, application, and practice of creatin…" Inter 25.431238174438477px #000000
