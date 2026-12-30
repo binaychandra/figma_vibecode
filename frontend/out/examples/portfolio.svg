@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144" font-family="Arial,sans-serif" fill="#2a2721">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ebe6d8"/><stop offset="1" stop-color="#ffc697"/></linearGradient>
+    <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="3" stitchTiles="stitch"/></filter>
+    <filter id="jagged" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".14" numOctaves="5" result="rough"/><feDisplacementMap in="SourceGraphic" in2="rough" scale="10"/></filter>
+  </defs>
+  <rect width="240" height="144" fill="url(#sky)"/>
+  <text x="13" y="15" font-size="6" font-weight="bold">MW®</text>
+  <text x="161" y="15" font-size="5.5">Index     About     Contact</text>
+  <text x="12" y="50" font-size="32" font-weight="500" letter-spacing="-2">Fieldwork</text>
+  <text x="151" y="34" font-size="10">®</text>
+  <text x="14" y="62" font-size="5.4" letter-spacing=".7">SELECTED PHOTOGRAPHY</text>
+  <circle cx="196" cy="67" r="17" fill="#ff6731"/>
+  <g filter="url(#jagged)">
+    <path fill="#cd9370" d="M-8 78 30 87 64 79 84 93 128 74 151 80 189 69 215 80 250 64V156H-8Z"/>
+    <path fill="#946f59" d="M-8 80 34 91 54 89 76 98 104 90 138 98 161 86 172 90 190 80 215 76 250 60V156H-8Z"/>
+    <path fill="#5b5045" d="M-8 66 14 70 36 84 52 85 76 95 90 103 119 106 156 95 166 96 183 91 214 98 250 81V156H-8Z"/>
+    <path fill="#353732" d="M-8 86 27 95 63 97 104 112 124 111 142 104 155 108 190 92 214 94 250 72V156H-8Z"/>
+    <path fill="#1b201e" d="M-8 98 25 104 60 106 90 120 109 119 140 127 166 114 183 112 207 101 223 106 250 90V156H-8Z"/>
+  </g>
+  <rect width="240" height="144" filter="url(#paper)" opacity=".32" style="mix-blend-mode:multiply"/>
+  <text x="14" y="133" font-size="5" fill="white">01 / 08    The Highlands</text>
+  <path d="M213 130h13m-5-4 5 4-5 4" stroke="white" fill="none"/>
+</svg>

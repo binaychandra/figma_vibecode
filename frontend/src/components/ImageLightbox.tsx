@@ -1,30 +1,18 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
-interface ImageLightboxProps {
-  src: string;
-  onClose: () => void;
-}
-
-export default function ImageLightbox({ src, onClose }: ImageLightboxProps) {
+export default function ImageLightbox({ src, onClose }: { src: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-      >
-        <X className="w-5 h-5 text-white" />
+    <dialog className="rounded-xl" ref={dialog} aria-label="Attached image" onClose={onClose}
+      onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+      <button className="icon-button ml-auto" aria-label="Close image" onClick={() => dialog.current?.close()}>
+        <X size={20} aria-hidden />
       </button>
-      <img
-        src={src}
-        alt="Full size preview"
-        className="max-w-[90vw] max-h-[90vh] rounded-lg object-contain"
-        onClick={(e) => e.stopPropagation()}
-      />
-    </div>
+      <img src={src} alt="Full size attachment" className="max-w-[90vw] max-h-[80dvh] object-contain" />
+    </dialog>
   );
 }

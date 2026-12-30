@@ -22,6 +22,7 @@ export interface ChatMessage {
   cards?: Card[];
   steps?: Step[];
   fileCount?: number;
+  error?: string;
   summary?: string;  // LLM-generated summary at end of workflow
   timestamp: number;
 }

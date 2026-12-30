@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   FileCode2,
   FileJson,
@@ -67,28 +68,30 @@ function TreeItem({
   selectedPath: string | null;
   onSelectFile: (path: string) => void;
 }) {
+  const [open, setOpen] = useState(true);
   const isFile = !!node.path;
   const isSelected = node.path === selectedPath;
 
   return (
     <div>
       <button
-        onClick={() => node.path && onSelectFile(node.path)}
-        className={`w-full flex items-center gap-2 px-2 py-1 text-sm hover:bg-gray-800 rounded transition-colors ${
-          isSelected ? "bg-gray-800 text-white" : "text-gray-300"
-        }`}
+        onClick={() => node.path ? onSelectFile(node.path) : setOpen(!open)}
+        aria-expanded={isFile ? undefined : open}
+        aria-current={isSelected || undefined}
+        title={node.name}
+        className="tree-item"
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
       >
         {isFile ? (
           getFileIcon(node.name)
-        ) : node.children.length > 0 ? (
+        ) : open ? (
           <FolderOpen className="w-4 h-4 text-yellow-500" />
         ) : (
           <Folder className="w-4 h-4 text-yellow-500" />
         )}
         <span className="truncate">{node.name}</span>
       </button>
-      {!isFile &&
+      {!isFile && open &&
         node.children.map((child) => (
           <TreeItem
             key={child.name}
@@ -106,10 +109,10 @@ export default function FileExplorer({ files, selectedPath, onSelectFile }: File
   const tree = buildTree(files);
 
   return (
-    <div className="h-full overflow-y-auto py-2 bg-[#282c34]">
+    <div className="h-full overflow-y-auto py-2 file-tree">
       {files.length === 0 ? (
-        <p className="text-gray-600 text-sm px-4 py-8 text-center">
-          Files will appear here as they are generated...
+        <p className="empty p-4">
+          Generated files will appear here.
         </p>
       ) : (
         tree.map((node) => (

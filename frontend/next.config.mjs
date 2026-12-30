@@ -2,6 +2,7 @@
 const isStaticExport = process.env.NODE_ENV === "production";
 
 const nextConfig = {
+  devIndicators: false,
   ...(isStaticExport
     ? { output: "export", trailingSlash: true }
     : {

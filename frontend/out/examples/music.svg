@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144" font-family="Arial,sans-serif">
+  <defs>
+    <linearGradient id="rose" x2=".8" y2="1"><stop stop-color="#ffc8c0"/><stop offset="1" stop-color="#f7a59d"/></linearGradient>
+    <linearGradient id="cover" x2=".4" y2="1"><stop stop-color="#27203d"/><stop offset=".5" stop-color="#b54a53"/><stop offset="1" stop-color="#ffae54"/></linearGradient>
+    <linearGradient id="disc" x2=".8" y2=".6"><stop stop-color="#000"/><stop offset=".55" stop-color="#484345"/><stop offset="1" stop-color="#111"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dy="5" stdDeviation="4" flood-color="#7f192a" flood-opacity=".25"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8"/></filter>
+  </defs>
+  <rect width="240" height="144" fill="url(#rose)"/>
+  <g filter="url(#shadow)">
+    <circle cx="131" cy="56" r="41" fill="url(#disc)"/>
+    <g fill="none" stroke="#ffffff25" stroke-width=".7">
+      <circle cx="131" cy="56" r="37"/><circle cx="131" cy="56" r="35"/><circle cx="131" cy="56" r="30"/><circle cx="131" cy="56" r="27"/><circle cx="131" cy="56" r="21"/>
+    </g>
+    <circle cx="131" cy="56" r="14" fill="#fa663e"/>
+    <rect x="58" y="14" width="84" height="84" rx="3" fill="url(#cover)"/>
+    <circle cx="100" cy="55" r="24" fill="#ffb561"/>
+    <path d="M58 84Q80 45 112 62T142 52V96H58" fill="#eb5023"/>
+    <path d="M58 70Q81 93 109 71T142 67V96H58" fill="#7f2336"/>
+    <path d="M58 76Q73 61 100 78T142 75V98H58" fill="#24172d"/>
+    <rect x="65" y="21" width="70" height="70" filter="url(#grain)" opacity=".25" style="mix-blend-mode:overlay"/>
+  </g>
+  <circle cx="119" cy="121" r="13" fill="#211d22"/>
+  <path d="M116 115.5v11l9-5.5Z" fill="white"/>
+  <path d="M91 116v10l-8-5Zm-10 0h2v10h-2Zm66 0v10l8-5Zm8 0h2v10h-2Z" fill="#231c24"/>
+</svg>

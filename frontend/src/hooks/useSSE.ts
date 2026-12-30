@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import type { ChatMessage, Card, Step } from "@/types/chat";
 
 export interface GeneratedFile {
@@ -26,6 +26,17 @@ function nextMsgId() {
   return `msg_${++_msgId}`;
 }
 
+function finishMessage(message: ChatMessage, fileCount: number, error: string): ChatMessage {
+  return {
+    ...message,
+    fileCount,
+    error,
+    steps: message.steps?.map(step => step.status === "running"
+      ? { ...step, status: "error", description: "Step interrupted" }
+      : step),
+  };
+}
+
 export function useSSE(sessionId: string | null): SSEState {
   const [state, setState] = useState<SSEState>({
     status: "connecting",
@@ -40,13 +51,10 @@ export function useSSE(sessionId: string | null): SSEState {
     isGenerating: false,
   });
 
-  const eventSourceRef = useRef<EventSource | null>(null);
-
   useEffect(() => {
     if (!sessionId) return;
 
     const es = new EventSource(`/api/stream/${sessionId}`);
-    eventSourceRef.current = es;
 
     es.addEventListener("status", (e) => {
       setState((prev) => ({ ...prev, status: e.data }));
@@ -56,12 +64,13 @@ export function useSSE(sessionId: string | null): SSEState {
       setState((prev) => ({
         ...prev,
         isGenerating: true,
+        error: "",
         currentAiMessage: {
           id: nextMsgId(),
           role: "ai",
           content: "",
           cards: [],
-          steps: [],
+          steps: prev.steps, // The initial input step can arrive before message_start.
           timestamp: Date.now(),
         },
       }));
@@ -87,7 +96,7 @@ export function useSSE(sessionId: string | null): SSEState {
         let updatedSteps = prev.currentAiMessage.steps || [];
         if (stepId) {
           updatedSteps = updatedSteps.map((s) =>
-            s.id === stepId ? { ...s, content: (s.content || "") + token } : s
+            s.id === stepId && s.status === "running" ? { ...s, content: (s.content || "") + token } : s
           );
         }
 
@@ -98,13 +107,6 @@ export function useSSE(sessionId: string | null): SSEState {
             steps: updatedSteps,
           },
         };
-      });
-    });
-
-    es.addEventListener("token", (e) => {
-      setState((prev) => {
-        // Tokens go to code output, not the AI message content
-        return prev;
       });
     });
 
@@ -151,31 +153,16 @@ export function useSSE(sessionId: string | null): SSEState {
     es.addEventListener("step", (e) => {
       const step: Step = JSON.parse(e.data);
       setState((prev) => {
-        const existing = prev.steps.findIndex((s) => s.id === step.id);
-        const newSteps = [...prev.steps];
-        if (existing >= 0) {
-          // Preserve accumulated content when updating status
-          newSteps[existing] = { ...newSteps[existing], ...step, content: newSteps[existing].content || step.content };
-        } else {
-          newSteps.push(step);
-        }
-        // Also update steps in current AI message
-        const currentMsg = prev.currentAiMessage;
-        if (currentMsg) {
-          const msgSteps = [...(currentMsg.steps || [])];
-          const idx = msgSteps.findIndex((s) => s.id === step.id);
-          if (idx >= 0) {
-            msgSteps[idx] = { ...msgSteps[idx], ...step, content: msgSteps[idx].content || step.content };
-          } else {
-            msgSteps.push(step);
-          }
-          return {
-            ...prev,
-            steps: newSteps,
-            currentAiMessage: { ...currentMsg, steps: msgSteps },
-          };
-        }
-        return { ...prev, steps: newSteps };
+        // A retry starts a new row. Only its running row receives the result.
+        const steps = [...(prev.currentAiMessage?.steps ?? prev.steps)];
+        const index = steps.findIndex(s => s.id === step.id && s.status === "running");
+        if (index < 0) steps.push(step);
+        else steps[index] = { ...steps[index], ...step };
+        return {
+          ...prev,
+          steps,
+          currentAiMessage: prev.currentAiMessage && { ...prev.currentAiMessage, steps },
+        };
       });
     });
 
@@ -222,34 +209,18 @@ export function useSSE(sessionId: string | null): SSEState {
       setState((prev) => ({ ...prev, status: e.data }));
     });
 
-    es.addEventListener("message_end", () => {
-      setState((prev) => {
-        if (!prev.currentAiMessage) return prev;
-        const finalMsg: ChatMessage = {
-          ...prev.currentAiMessage,
-          fileCount: prev.files.length,
-        };
+    es.addEventListener("generation_done", () => {
+      setState(prev => {
+        const message = prev.currentAiMessage;
         return {
           ...prev,
-          messages: [...prev.messages, finalMsg],
+          messages: message ? [...prev.messages, finishMessage(message, prev.files.length, prev.error)] : prev.messages,
           currentAiMessage: null,
+          isGenerating: false,
+          status: "ready",
+          steps: [],
         };
       });
-    });
-
-    es.addEventListener("generation_done", () => {
-      setState((prev) => ({
-        ...prev,
-        isGenerating: false,
-        status: "ready",
-        // Reset steps for next generation
-        steps: [],
-      }));
-    });
-
-    es.addEventListener("error", (e) => {
-      const msg = e instanceof MessageEvent ? e.data : "Generation failed";
-      setState((prev) => ({ ...prev, error: msg, isGenerating: false }));
     });
 
     es.addEventListener("done", () => {
@@ -257,10 +228,16 @@ export function useSSE(sessionId: string | null): SSEState {
       es.close();
     });
 
-    es.onerror = () => {
+    es.onerror = event => {
+      // Server-sent "error" messages leave the stream open for follow-ups.
+      if (event instanceof MessageEvent) {
+        setState(prev => ({ ...prev, error: event.data }));
+        return;
+      }
       setState((prev) => ({
         ...prev,
-        error: prev.error || "Connection lost",
+        error: prev.error || "Connection lost. Return home to start a new build.",
+        currentAiMessage: prev.currentAiMessage && finishMessage(prev.currentAiMessage, prev.files.length, "Connection lost"),
         isDone: true,
         isGenerating: false,
       }));

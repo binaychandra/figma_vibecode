@@ -31,7 +31,7 @@ export default function FileViewer({ path, content }: FileViewerProps) {
       {/* File tab */}
       <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-800 bg-[#282c34]">
         <FileCode2 className="w-4 h-4 text-gray-400" />
-        <span className="text-sm text-gray-300">{path}</span>
+        <span className="truncate text-sm text-gray-300">{path}</span>
       </div>
 
       {/* Editor */}

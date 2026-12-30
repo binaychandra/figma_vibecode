@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 82" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2" flood-color="#502909" flood-opacity=".12"/>
+    </filter>
+  </defs>
+  <path d="M61 35C83 14 126 21 118 43C110 65 90 43 115 33Q138 24 163 42" stroke="#928e85" stroke-width="1.7" stroke-dasharray="3.5 5"/>
+  <path d="m155 43 9 0-2-9" stroke="#928e85" stroke-width="1.8"/>
+  <g transform="rotate(-11 36 36)" filter="url(#shadow)">
+    <rect x="14" y="15" width="41" height="41" fill="#deebff" stroke="#417bf6" stroke-width="2"/>
+    <g stroke="#417bf6" stroke-width="1.8" fill="white">
+      <rect x="10.5" y="11.5" width="7" height="7" rx="1"/>
+      <rect x="10.5" y="52.5" width="7" height="7" rx="1"/>
+      <rect x="51.5" y="11.5" width="7" height="7" rx="1"/>
+      <rect x="51.5" y="52.5" width="7" height="7" rx="1"/>
+    </g>
+  </g>
+  <path d="m40 40 9 32 6-12 13-4Z" stroke="white" stroke-width="2.4" fill="#3170fa" filter="url(#shadow)"/>
+  <g transform="rotate(10 194 42)" filter="url(#shadow)">
+    <rect x="173" y="19" width="46" height="46" rx="11" fill="#ff602f" stroke="#ed4819" stroke-width="1.4"/>
+    <path d="m188 36-7 6 7 6m16-12 7 6-7 6m-5-17-6 22" stroke="white" stroke-width="3.2"/>
+  </g>
+  <path d="m219 14 5-5m-14 2 1-8m13 20 5-1" stroke="#ff652c" stroke-width="2.5"/>
+</svg>

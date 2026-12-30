@@ -1,28 +1,52 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Sparkles,
-  Figma,
-  ArrowRight,
-  Loader2,
-  Paperclip,
-  Import,
-  Globe,
-  Zap,
-  ImagePlus,
-  FileText,
+  ArrowRight, ArrowUpRight, BookOpen, CodeXml, FilePlus2, LoaderCircle,
+  MonitorPlay, Paperclip, PencilRuler, Shuffle, X,
 } from "lucide-react";
+import { Attachment, readImages } from "@/components/Attachments";
+import { Brand, ThemeSwitch } from "@/components/Brand";
+import "./home.css";
 
-const QUICK_PROMPTS = [
-  "PDF Viewer",
-  "Confetti Animation",
-  "Calculator",
-  "Tic Tac Toe Game",
-  "Task Manager",
-  "Dashboard",
+const examples = [
+  ["dashboard", "Finance dashboard", "Create a personal finance dashboard with a balance chart, monthly income and spending, and a searchable list of transactions. Use lavender accents."],
+  ["portfolio", "Portfolio site", "Build a photography portfolio with a full-width mountain landscape, bold editorial typography, a project gallery and a contact page."],
+  ["tasks", "Task manager", "Build a task manager with a mint green Kanban board, draggable cards, priority labels, due dates and assignees."],
+  ["music", "Music player", "Design a compact music player with album art, a seek bar, playback controls and a queue. Let me play local audio files."],
+  ["pdf", "PDF viewer", "Create a PDF viewer with drag and drop upload, page thumbnails, zoom controls and text search."],
+  ["confetti", "Confetti animation", "Build an interactive confetti animation with adjustable colors, gravity and burst size. Let me trigger a burst by clicking anywhere."],
+  ["calculator", "Calculator", "Make a calculator with a number pad, keyboard support, percentages and a history of calculations."],
+  ["game", "Tic-tac-toe", "Build a two-player tic-tac-toe game with a scoreboard, winning line animation and a replay button."],
 ];
+
+function HowItWorks() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button className="help-button" onClick={() => dialog.current?.showModal()}>
+        <BookOpen size={18} aria-hidden /> How it works
+      </button>
+      <dialog ref={dialog} className="guide" aria-labelledby="guide-title" onClick={e => {
+        if (e.target === e.currentTarget) dialog.current?.close();
+      }}>
+        <div>
+          <div className="row">
+            <h2 id="guide-title">How it works</h2>
+            <button className="icon-button" aria-label="Close guide" onClick={() => dialog.current?.close()}><X size={20} /></button>
+          </div>
+          <ol>
+            <li><PencilRuler aria-hidden /><div><h3>Describe your app</h3>Start with an example or write your own brief. Attach a screenshot or import a Figma design. Add a requirements document with your Figma link for a full-stack build.</div></li>
+            <li><CodeXml aria-hidden /><div><h3>Follow the build</h3>Choose Generate to open the workspace. Expand a step in the timeline to see what FigmaFlow analyzed or built.</div></li>
+            <li><MonitorPlay aria-hidden /><div><h3>Preview and refine</h3>Try the app in Preview, request changes in chat and inspect the files. Download the code before leaving the session.</div></li>
+          </ol>
+          <button className="primary" onClick={() => dialog.current?.close()}>Got it</button>
+        </div>
+      </dialog>
+    </>
+  );
+}
 
 export default function HomePage() {
   const router = useRouter();
@@ -31,366 +55,136 @@ export default function HomePage() {
   const [showFigma, setShowFigma] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
-  const [prdFile, setPrdFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const prdInputRef = useRef<HTMLInputElement>(null);
+  const [images, setImages] = useState<File[]>([]);
+  const [prd, setPrd] = useState<File | null>(null);
+  const [start, setStart] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const prdInput = useRef<HTMLInputElement>(null);
+  const promptInput = useRef<HTMLTextAreaElement>(null);
 
-  const handleGenerate = async () => {
-    if (!prompt.trim()) return;
+  async function generate() {
+    if (loading || !prompt.trim()) return;
+    const url = figmaUrl.trim();
+    if ((url || prd) && !/^https:\/\/(www\.)?figma\.com\/(design|file)\/[a-z0-9]+/i.test(url)) {
+      setError("Enter a Figma design or file link starting with https://www.figma.com/design/ or /file/.");
+      return;
+    }
+
     setLoading(true);
     setError("");
-
     try {
-      // Convert attached files to base64
-      let imagesB64: string[] = [];
-      if (attachedFiles.length > 0) {
-        imagesB64 = await Promise.all(
-          attachedFiles.map(
-            (f) =>
-              new Promise<string>((resolve) => {
-                const reader = new FileReader();
-                reader.onload = () => {
-                  const b64 = (reader.result as string).split(",")[1];
-                  resolve(b64);
-                };
-                reader.readAsDataURL(f);
-              })
-          )
-        );
-      }
-
-      // Read PRD file as text if attached
-      let prdContent: string | null = null;
-      if (prdFile) {
-        prdContent = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.readAsText(prdFile);
-        });
-      }
-
-      const res = await fetch("/api/generate", {
+      const encoded = await readImages(images);
+      const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          figma_url: figmaUrl.trim() || null,
-          images: imagesB64.length > 0 ? imagesB64 : null,
-          prd_content: prdContent,
+          figma_url: url || null,
+          images: encoded.length ? encoded : null,
+          prd_content: prd ? await prd.text() : null,
         }),
       });
-
-      if (!res.ok) {
-        throw new Error("Failed to start generation");
+      if (!response.ok) throw new Error("Couldn’t start the build. Check the server connection and try again.");
+      const { session_id } = await response.json();
+      // A large image can exceed browser storage even when the build started successfully.
+      try {
+        sessionStorage.setItem(`session_${session_id}`, JSON.stringify({ prompt, images: encoded }));
+      } catch {
+        try { sessionStorage.setItem(`session_${session_id}`, JSON.stringify({ prompt })); } catch {}
       }
-
-      const data = await res.json();
-
-      // Store prompt + images in sessionStorage for workspace to read
-      sessionStorage.setItem(
-        `session_${data.session_id}`,
-        JSON.stringify({
-          prompt: prompt.trim(),
-          images: imagesB64,
-        })
-      );
-
-      router.push(`/workspace/?sessionId=${encodeURIComponent(data.session_id)}`);
-    } catch (e: any) {
-      setError(e.message || "Something went wrong");
+      router.push(`/workspace/?sessionId=${encodeURIComponent(session_id)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t start the build. Please try again.");
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center px-4 overflow-hidden">
-      {/* ── Slow blurry wave background ── */}
-      <div className="wave-bg">
-        <svg viewBox="0 0 2400 800" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="waveGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="rgba(244,63,94,0.45)" />
-              <stop offset="50%" stopColor="rgba(168,85,247,0.4)" />
-              <stop offset="100%" stopColor="rgba(59,130,246,0.45)" />
-            </linearGradient>
-            <linearGradient id="waveGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="rgba(251,113,133,0.35)" />
-              <stop offset="50%" stopColor="rgba(139,92,246,0.3)" />
-              <stop offset="100%" stopColor="rgba(99,102,241,0.35)" />
-            </linearGradient>
-          </defs>
-          <path d="M0,400 C200,300 400,500 600,400 C800,300 1000,500 1200,400 C1400,300 1600,500 1800,400 C2000,300 2200,500 2400,400 L2400,800 L0,800 Z" fill="url(#waveGrad1)" />
-          <path d="M0,500 C200,420 400,580 600,500 C800,420 1000,580 1200,500 C1400,420 1600,580 1800,500 C2000,420 2200,580 2400,500 L2400,800 L0,800 Z" fill="url(#waveGrad2)" />
-        </svg>
-        <svg className="wave-layer-2" viewBox="0 0 2400 800" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="waveGrad3" x1="100%" y1="0%" x2="0%" y2="0%">
-              <stop offset="0%" stopColor="rgba(244,63,94,0.35)" />
-              <stop offset="40%" stopColor="rgba(192,38,211,0.3)" />
-              <stop offset="100%" stopColor="rgba(59,130,246,0.35)" />
-            </linearGradient>
-            <linearGradient id="waveGrad4" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="rgba(251,113,133,0.25)" />
-              <stop offset="60%" stopColor="rgba(99,102,241,0.25)" />
-              <stop offset="100%" stopColor="rgba(37,99,235,0.3)" />
-            </linearGradient>
-          </defs>
-          <path d="M0,450 C300,350 500,550 800,450 C1100,350 1300,550 1600,450 C1900,350 2100,550 2400,450 L2400,800 L0,800 Z" fill="url(#waveGrad3)" />
-          <path d="M0,550 C250,480 500,620 750,550 C1000,480 1250,620 1500,550 C1750,480 2000,620 2400,550 L2400,800 L0,800 Z" fill="url(#waveGrad4)" />
-        </svg>
-        <svg className="wave-layer-3" viewBox="0 0 2400 800" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="waveGrad5" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="rgba(225,29,72,0.3)" />
-              <stop offset="50%" stopColor="rgba(168,85,247,0.25)" />
-              <stop offset="100%" stopColor="rgba(37,99,235,0.3)" />
-            </linearGradient>
-          </defs>
-          <path d="M0,350 C400,250 600,500 1000,380 C1400,260 1800,520 2400,380 L2400,800 L0,800 Z" fill="url(#waveGrad5)" />
-        </svg>
-      </div>
-
-      {/* ── Animated background glow orbs ── */}
-      <div
-        className="glow-orb"
-        style={{
-          width: 500,
-          height: 500,
-          top: "-10%",
-          left: "-5%",
-          background: "radial-gradient(circle, rgba(99,102,241,0.4) 0%, transparent 70%)",
-          animationDelay: "0s",
-        }}
-      />
-      <div
-        className="glow-orb"
-        style={{
-          width: 600,
-          height: 600,
-          bottom: "-15%",
-          right: "-10%",
-          background: "radial-gradient(circle, rgba(139,92,246,0.35) 0%, transparent 70%)",
-          animationDelay: "3s",
-        }}
-      />
-      <div
-        className="glow-orb"
-        style={{
-          width: 300,
-          height: 300,
-          top: "20%",
-          right: "15%",
-          background: "radial-gradient(circle, rgba(59,130,246,0.25) 0%, transparent 70%)",
-          animationDelay: "5s",
-        }}
-      />
-
-      {/* ── Content ── */}
-      <div className="relative z-10 flex flex-col items-center w-full max-w-3xl">
-        {/* Badge pill */}
-        <div className="shimmer-badge flex items-center gap-2 px-4 py-1.5 rounded-full border border-violet-500/20 mb-8">
-          <Zap className="w-3.5 h-3.5 text-yellow-400" />
-          <span className="text-xs font-medium text-gray-300 tracking-wide">
-            AI powered Web app builder
-          </span>
+    <div className="home">
+      <header className="home-header row">
+        <Brand />
+        <nav aria-label="Help and appearance"><HowItWorks /><ThemeSwitch /></nav>
+      </header>
+      <main className="builder">
+        <div className="intro">
+          <img src="/flow.svg" width="202" height="72" alt="" />
+          <h1>What will you <em>build?</em></h1>
+          <p>Turn an idea, screenshot or Figma design into a working web app.</p>
         </div>
-
-        {/* Headline — App name */}
-        <h1 className="text-center text-5xl sm:text-6xl md:text-7xl font-bold leading-tight mb-6 tracking-tight">
-          <span className="bg-gradient-to-b from-white via-gray-200 to-gray-400 bg-clip-text text-transparent">
-            Figma
-          </span>
-          <span className="italic text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.6)]">
-            flow
-          </span>
-        </h1>
-        <p className="text-gray-400 text-base mb-8 max-w-lg text-center">
-          Design to code in seconds — paste a Figma link or describe your app.
-        </p>
-
-        {/* ── Main input card (matte glass) ── */}
-        {/* Hidden file inputs */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files) {
-              setAttachedFiles(Array.from(e.target.files));
-            }
-          }}
-        />
-        <input
-          ref={prdInputRef}
-          type="file"
-          accept=".md,.txt"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.[0]) {
-              setPrdFile(e.target.files[0]);
-            }
-          }}
-        />
-
-        <div className="glass-card glow-input w-full rounded-2xl p-1 mb-5">
-          <div className="px-4 pt-4 pb-2">
+        <form onSubmit={e => { e.preventDefault(); generate(); }} noValidate>
+          <fieldset className="composer" disabled={loading}>
+            <label className="sr-only" htmlFor="prompt">Describe your app</label>
             <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Create a calculator app with a modern UI style"
-              rows={2}
-              className="w-full bg-transparent text-gray-100 placeholder-gray-500 text-sm focus:outline-none resize-none leading-relaxed"
-              disabled={loading}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+              id="prompt" ref={promptInput} value={prompt} maxLength={10000}
+              placeholder="Describe the app you want to build…" rows={3}
+              onChange={e => { setPrompt(e.target.value); setError(""); }}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia("(pointer: coarse)").matches) {
                   e.preventDefault();
-                  handleGenerate();
+                  generate();
                 }
               }}
             />
-          </div>
-
-          {/* Attached file badges */}
-          {attachedFiles.length > 0 && (
-            <div className="flex flex-wrap gap-2 px-4 pb-2">
-              {attachedFiles.map((f, i) => (
-                <span
-                  key={i}
-                  className="flex items-center gap-1 text-xs text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded-full px-2.5 py-0.5"
-                >
-                  <ImagePlus className="w-3 h-3" />
-                  {f.name}
-                  <button
-                    onClick={() => setAttachedFiles((prev) => prev.filter((_, j) => j !== i))}
-                    className="ml-1 text-gray-500 hover:text-red-400"
-                  >
-                    &times;
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Bottom row: actions */}
-          <div className="flex items-center justify-between px-4 pb-3">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-violet-400 transition-colors"
-              >
-                <Paperclip className="w-3.5 h-3.5" />
-                Attach
-              </button>
-              <button
-                onClick={() => setShowFigma(!showFigma)}
-                className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-violet-400 transition-colors"
-              >
-                <Figma className="w-3.5 h-3.5" />
-                Import
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                <Globe className="w-3.5 h-3.5" />
-                Public
+            <input type="file" ref={fileInput} accept="image/*" multiple hidden onChange={e => {
+              setImages([...images, ...Array.from(e.target.files || [])]);
+              e.target.value = "";
+            }} />
+            {images.length > 0 && <div className="attachments">
+              {images.map((file, i) => <Attachment key={i} file={file} disabled={loading} remove={() => setImages(images.filter((_, j) => j !== i))} />)}
+            </div>}
+            {showFigma && (
+              <div className="import-fields" id="figma-fields">
+                <input type="url" aria-label="Figma design URL" autoFocus placeholder="Paste your Figma design link" value={figmaUrl}
+                  onChange={e => { setFigmaUrl(e.target.value); setError(""); }} />
+                <input type="file" ref={prdInput} accept=".md,.txt" hidden onChange={e => {
+                  setPrd(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }} />
+                {prd ? <Attachment file={prd} remove={() => setPrd(null)} disabled={loading} /> :
+                  <button type="button" onClick={() => prdInput.current?.click()}><FilePlus2 size={16} aria-hidden /> Add PRD (.md or .txt)</button>}
               </div>
-              <button
-                onClick={handleGenerate}
-                disabled={loading || !prompt.trim()}
-                className="w-8 h-8 rounded-full btn-glow flex items-center justify-center disabled:opacity-40"
-              >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 text-white animate-spin" />
-                ) : (
-                  <ArrowRight className="w-4 h-4 text-white" />
-                )}
+            )}
+            <div className="row composer-actions">
+              <button type="button" className="tool" title="Attach images" onClick={() => fileInput.current?.click()}>
+                <Paperclip size={17} aria-hidden /> Attach
+              </button>
+              <button type="button" className="tool" aria-expanded={showFigma} aria-controls="figma-fields"
+                onClick={() => { setShowFigma(!showFigma); setError(""); if (showFigma) { setFigmaUrl(""); setPrd(null); } }}>
+                <svg width="14" height="20" viewBox="0 0 20 30" aria-hidden>
+                  <path fill="#f24e1e" d="M10 0H5a5 5 0 0 0 0 10h5Z" />
+                  <path fill="#ff7262" d="M10 0h5a5 5 0 0 1 0 10h-5Z" />
+                  <path fill="#a259ff" d="M10 10H5a5 5 0 0 0 0 10h5Z" />
+                  <circle cx="15" cy="15" r="5" fill="#1abcfe"/>
+                  <path fill="#0acf83" d="M10 20H5a5 5 0 1 0 5 5Z" />
+                </svg>
+                {showFigma ? "Remove" : <span><span className="import-verb">Import </span>Figma</span>}
+              </button>
+              <button type="submit" className="primary" disabled={loading || !prompt.trim()}>
+                {loading ? <>Starting <LoaderCircle className="animate-spin" size={18} aria-hidden /></> : <>Generate <ArrowRight size={18} aria-hidden /></>}
               </button>
             </div>
+          </fieldset>
+          {error && <p role="alert" className="warning">{error}</p>}
+        </form>
+        <section className="examples" aria-labelledby="example-title">
+          <div className="row">
+            <h2 id="example-title">Start with an example</h2>
+            <button disabled={loading} onClick={() => setStart(start === 0 ? 4 : 0)}><Shuffle size={16} aria-hidden />Shuffle</button>
           </div>
-        </div>
-
-        {/* Figma URL + PRD upload (collapsible) */}
-        {showFigma && (
-          <div className="w-full mb-5 animate-in slide-in-from-top-2 space-y-3">
-            <div className="glass-card glow-input rounded-xl flex items-center gap-3 px-4 py-2.5">
-              <Figma className="w-4 h-4 text-gray-500 shrink-0" />
-              <input
-                type="url"
-                value={figmaUrl}
-                onChange={(e) => setFigmaUrl(e.target.value)}
-                placeholder="Paste Figma URL (optional)"
-                className="flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-500 focus:outline-none"
-                disabled={loading}
-              />
-            </div>
-
-            {/* PRD document upload */}
-            <div className="glass-card glow-input rounded-xl flex items-center gap-3 px-4 py-2.5">
-              <FileText className="w-4 h-4 text-gray-500 shrink-0" />
-              {prdFile ? (
-                <span className="flex items-center gap-2 text-sm text-violet-300">
-                  {prdFile.name}
-                  <button
-                    onClick={() => setPrdFile(null)}
-                    className="text-gray-500 hover:text-red-400 text-xs"
-                  >
-                    &times;
-                  </button>
-                </span>
-              ) : (
-                <button
-                  onClick={() => prdInputRef.current?.click()}
-                  className="text-sm text-gray-500 hover:text-violet-400 transition-colors"
-                  disabled={loading}
-                >
-                  Upload PRD document (.md) — optional
-                </button>
-              )}
-            </div>
+          <div className="example-grid" aria-live="polite">
+            {examples.slice(start, start + 4).map(([image, title, text]) => (
+              <button key={image} className="example" disabled={loading} onClick={() => {
+                setPrompt(text);
+                setError("");
+                promptInput.current?.focus();
+              }}>
+                <img src={`/examples/${image}.svg`} alt="" width="240" height="144" />
+                <span className="row">{title} <ArrowUpRight size={16} aria-hidden /></span>
+              </button>
+            ))}
           </div>
-        )}
-
-        {/* Quick prompt chips */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
-          {QUICK_PROMPTS.map((qp) => (
-            <button
-              key={qp}
-              onClick={() => setPrompt(qp)}
-              className="chip px-3.5 py-1.5 rounded-full text-xs text-gray-400 font-medium"
-            >
-              {qp}
-            </button>
-          ))}
-        </div>
-
-        {/* Error */}
-        {error && (
-          <p className="text-red-400 text-sm mb-4 bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-2">
-            {error}
-          </p>
-        )}
-
-        {/* Subtitle text */}
-        <p className="text-center text-gray-500 text-sm max-w-xl leading-relaxed">
-          Platform designed to be your{" "}
-          <span className="text-gray-300 font-medium">
-            personal AI-powered companion
-          </span>{" "}
-          for creating stunning full-stack{" "}
-          <span className="text-gray-300 font-medium">
-            websites, templates, boilerplates, and components
-          </span>{" "}
-          using Next.js and Tailwind CSS.
-        </p>
-
-        <p className="text-center text-gray-600 text-xs mt-4">
-          Press Enter to generate &middot; React + Vite + TypeScript + Tailwind
-        </p>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144" font-family="Arial,sans-serif">
+  <rect width="240" height="144" fill="#badffe"/>
+  <rect x="57" y="15" width="126" height="154" rx="15" fill="#203049"/>
+  <text x="167" y="52" text-anchor="end" fill="white" font-size="25">1,240</text>
+  <g fill="#455367" id="row">
+    <circle cx="81" cy="79" r="12"/><circle cx="107" cy="79" r="12"/><circle cx="133" cy="79" r="12"/><circle cx="159" cy="79" r="12" fill="#ff9048"/>
+  </g>
+  <use href="#row" y="27"/><use href="#row" y="54"/>
+  <g font-size="12" fill="white" text-anchor="middle">
+    <text x="81 107 133 159" y="83">789×</text><text x="81 107 133 159" y="110">456−</text><text x="81 107 133 159" y="137">123+</text>
+  </g>
+</svg>

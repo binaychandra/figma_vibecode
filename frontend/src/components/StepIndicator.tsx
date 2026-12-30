@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle, Loader2, AlertCircle, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, Check, ChevronDown, Clock3, FileCode2, LoaderCircle } from "lucide-react";
 import type { Step, Card } from "@/types/chat";
 import ThinkingCard from "./ThinkingCard";
 
@@ -8,168 +9,89 @@ interface StepIndicatorProps {
   steps: Step[];
   cards?: Card[];
   summary?: string;
+  fileCount?: number;
   isStreaming?: boolean;
+  error?: string;
 }
 
-/** Map card types to step ids that generated them */
-function cardStepId(card: Card): string | null {
-  if (card.type === "design_summary") return "summarize_design";
-  if (card.type === "image_analysis") return "analyze_image";
-  return null;
-}
-
-function formatElapsed(seconds?: number): string {
-  if (seconds === undefined || seconds === null) return "";
+function elapsed(seconds: number) {
   if (seconds < 60) return `+${seconds.toFixed(1)}s`;
-  const m = Math.floor(seconds / 60);
-  const s = (seconds % 60).toFixed(0);
-  return `+${m}m${s}s`;
+  return `+${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
 }
 
-export default function StepIndicator({
-  steps,
-  cards,
-  summary,
-  isStreaming,
-}: StepIndicatorProps) {
-  if (steps.length === 0) return null;
+function RunningTime() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <span className="active-label">{seconds < 2 ? "Running" : `${seconds}s`}</span>;
+}
 
-  // Group cards by step id
-  const cardsByStep: Record<string, Card[]> = {};
-  if (cards) {
-    for (const card of cards) {
-      const sid = cardStepId(card);
-      if (sid) {
-        if (!cardsByStep[sid]) cardsByStep[sid] = [];
-        cardsByStep[sid].push(card);
-      }
-    }
-  }
+function TimelineStep({ step, card }: { step: Step; card?: Card }) {
+  const [open, setOpen] = useState<boolean>();
+  const running = step.status === "running";
+  const failed = step.status === "error";
+  const expanded = open ?? (running || failed);
+  const hasDetails = !!(card || step.content || step.description);
+  const Icon = running ? LoaderCircle : failed ? AlertCircle : Check;
+  const heading = (
+    <>
+      <span className="step-mark"><Icon size={16} aria-hidden className={running ? "animate-spin" : ""} /></span>
+      <span className="step-label">
+        <span className="sr-only">{running ? "In progress" : failed ? "Failed" : "Complete"} — </span>
+        {step.label}
+      </span>
+      {running ? <RunningTime /> : step.elapsed != null && (
+        <span className="elapsed" title="Elapsed from the start of this build">{elapsed(step.elapsed)}</span>
+      )}
+      {hasDetails && <ChevronDown size={15} className="disclosure" aria-hidden />}
+    </>
+  );
 
   return (
-    <div className="timeline-container my-3">
-      {steps.map((step, idx) => {
-        const isLast = idx === steps.length - 1;
-        const isRunning = step.status === "running";
-        const isDone = step.status === "done";
-        const isError = step.status === "error";
-        const stepCards = cardsByStep[step.id] || [];
-
-        // Truncate long step content for concise display
-        const maxContentLen = 200;
-        let displayContent = step.content || "";
-        const isTruncated = displayContent.length > maxContentLen;
-        if (isTruncated && !isRunning) {
-          displayContent = displayContent.slice(0, maxContentLen).trimEnd() + "…";
-        }
-
-        return (
-          <div key={step.id} className="timeline-item flex">
-            {/* Center column: dot + line */}
-            <div className="timeline-track flex flex-col items-center shrink-0">
-              {/* Dot */}
-              <div
-                className={`timeline-dot w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 border-2 ${
-                  isRunning
-                    ? "border-violet-400 bg-violet-500/20 timeline-dot-pulse"
-                    : isDone
-                    ? "border-emerald-400 bg-emerald-500/20"
-                    : "border-red-400 bg-red-500/20"
-                }`}
-              >
-                {isRunning && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-violet-400" />
-                )}
-                {isDone && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                )}
-                {isError && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-red-400" />
-                )}
-              </div>
-              {/* Connecting line */}
-              {(!isLast || summary) && (
-                <div className="timeline-line w-px flex-1 min-h-[16px] bg-gradient-to-b from-white/[0.1] to-white/[0.04]" />
-              )}
-            </div>
-
-            {/* Right column: label + content */}
-            <div className="timeline-content pl-3 pb-4 min-w-0 flex-1">
-              {/* Step label row */}
-              <div className="flex items-center gap-1.5">
-                {isRunning && (
-                  <Loader2 className="w-3 h-3 text-violet-400 animate-spin" />
-                )}
-                {isDone && (
-                  <CheckCircle className="w-3 h-3 text-emerald-400" />
-                )}
-                {isError && (
-                  <AlertCircle className="w-3 h-3 text-red-400" />
-                )}
-                <span
-                  className={`text-xs font-medium ${
-                    isRunning
-                      ? "text-violet-300"
-                      : isDone
-                      ? "text-gray-300"
-                      : "text-red-300"
-                  }`}
-                >
-                  {step.label}
-                </span>
-              </div>
-
-              {/* Step thinking content */}
-              {displayContent && (
-                <p className="text-[11px] text-gray-500 leading-relaxed mt-1 whitespace-pre-wrap">
-                  {displayContent}
-                  {isRunning && isStreaming && (
-                    <span className="inline-block w-1 h-3 bg-violet-400 animate-pulse ml-0.5 rounded-sm align-middle" />
-                  )}
-                </p>
-              )}
-
-              {/* Description (shown when no thinking content, e.g. done summary) */}
-              {step.description && !step.content && (
-                <p className="text-[11px] text-gray-600 mt-0.5">
-                  {step.description}
-                </p>
-              )}
-
-              {/* Description (shown below content) */}
-              {step.description && step.content && (
-                <p className="text-[10px] text-gray-600 mt-0.5 italic">
-                  {step.description}
-                </p>
-              )}
-
-              {/* Cards associated with this step */}
-              {stepCards.map((card, ci) => (
-                <div key={ci} className="mt-1.5">
-                  <ThinkingCard card={card} />
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-
-      {/* Summary card at the end of the timeline */}
-      {summary && (
-        <div className="timeline-item">
-          <div className="timeline-summary glass-card rounded-xl p-3 mt-1">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-              <span className="text-xs font-semibold bg-gradient-to-r from-violet-300 to-blue-300 bg-clip-text text-transparent">
-                Summary
-              </span>
-            </div>
-            <p className="text-[11px] text-gray-300 leading-relaxed">
-              {summary}
-            </p>
-          </div>
+    <li className={`step ${step.status}`}>
+      {hasDetails ? (
+        <button className="step-heading" aria-expanded={expanded} onClick={() => setOpen(!expanded)}>
+          {heading}
+        </button>
+      ) : <div className="step-heading">{heading}</div>}
+      {hasDetails && expanded && (
+        <div className="step-details">
+          {card ? <ThinkingCard card={card} /> : step.content && <p>{step.content}</p>}
+          {step.description && <p>{step.description}</p>}
         </div>
       )}
-    </div>
+    </li>
+  );
+}
+
+export default function StepIndicator({ steps, cards, summary, fileCount, isStreaming, error }: StepIndicatorProps) {
+  const last = steps[steps.length - 1];
+  const hasError = !!error || steps.some((step, i) => step.status === "error" && !steps.slice(i + 1).some(s => s.id === step.id && s.status === "done"));
+  const heading = isStreaming ? "Building" : hasError ? "Build finished with errors" : "Build complete";
+
+  return (
+    <section className="timeline">
+      <div className="timeline-heading">
+        <h2 role="status">{heading}<span className="sr-only">{isStreaming && last ? ` — ${last.label}` : ""}</span></h2>
+        {isStreaming && !last && <LoaderCircle size={16} className="animate-spin" aria-hidden />}
+        {!isStreaming && last?.elapsed != null && <span><Clock3 size={14} aria-hidden />{elapsed(last.elapsed).slice(1)}</span>}
+      </div>
+      <ol>
+        {steps.map((step, i) => (
+          <TimelineStep key={`${step.id}-${i}`} step={step}
+            card={cards?.find(card => step.id === (card.type === "design_summary" ? "summarize_design" : "analyze_image"))} />
+        ))}
+      </ol>
+      {error && <p className="warning">{error}</p>}
+      {(summary || !!fileCount) && (
+        <div className="summary">
+          {summary && <p>{summary}</p>}
+          {!!fileCount && <span><FileCode2 size={15} aria-hidden />{fileCount} project file{fileCount === 1 ? "" : "s"}</span>}
+        </div>
+      )}
+    </section>
   );
 }
